@@ -2,9 +2,9 @@ name: PR build
 
 # The repository owner comments /build on a pull request to run this. Nothing runs on a push.
 #
-# The pull request code is built with the release signing secrets, so the owner-only gate is what
-# keeps a run intentional. That also means a pull request from a fork can change the build scripts
-# before the owner comments /build, so only run this on code that has been looked at.
+# The owner-only gate keeps a build intentional because a pull request can change these scripts.
+# When release signing secrets are available, both APKs use the release key; otherwise only a
+# debug APK is built with the default debug key.
 #
 # The APKs are uploaded for 7 days and one comment on the pull request is updated on every run,
 # so the links always point at the newest build instead of piling up comments.
@@ -77,7 +77,8 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Validate signing secrets
+      - name: Check release signing secrets
+        id: signing
         env:
           KEYSTORE: ${{ secrets.KEYSTORE }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -85,19 +86,22 @@ jobs:
           KEYSTORE_ALIAS_PASSWORD: ${{ secrets.KEYSTORE_ALIAS_PASSWORD }}
         shell: bash
         run: |
-          missing=0
+          configured=true
           for name in KEYSTORE KEYSTORE_PASSWORD KEYSTORE_ALIAS KEYSTORE_ALIAS_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "::error::Missing repository secret: ${name}"
-              missing=1
+              configured=false
             fi
           done
 
-          [[ "$missing" -eq 0 ]] || exit 1
+          if [[ "$configured" == true ]]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Release signing secrets are not configured; building a debug APK only."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      # The same two files the release workflow writes, so a build here is signed exactly like a
-      # release and can be installed over the app.
       - name: Create signing.properties
+        if: steps.signing.outputs.configured == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE }}
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -112,10 +116,15 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > key.jks
 
       - name: Build debug and release APKs
+        env:
+          RELEASE_SIGNING_CONFIGURED: ${{ steps.signing.outputs.configured }}
         shell: bash
         run: |
           chmod +x ./gradlew
-          ./gradlew --console=plain :manager:testDebugUnitTest :manager:assembleDebug :manager:assembleRelease
+          ./gradlew --console=plain :manager:testDebugUnitTest :manager:assembleDebug
+          if [[ "$RELEASE_SIGNING_CONFIGURED" == true ]]; then
+            ./gradlew --console=plain :manager:assembleRelease
+          fi
 
       - name: Collect APKs
         env:
@@ -127,13 +136,15 @@ jobs:
 
           debug="$(find manager/build/outputs/apk/debug -type f -name '*.apk' -print -quit)"
           release="$(find manager/build/outputs/apk/release -type f -name '*.apk' -print -quit)"
-          if [[ -z "$debug" || -z "$release" ]]; then
-            echo "::error::An APK was not built."
+          if [[ -z "$debug" ]]; then
+            echo "::error::The debug APK was not built."
             exit 1
           fi
 
           cp "$debug" "dist/pr-${PR_NUMBER}-debug.apk"
-          cp "$release" "dist/pr-${PR_NUMBER}-release.apk"
+          if [[ -n "$release" ]]; then
+            cp "$release" "dist/pr-${PR_NUMBER}-release.apk"
+          fi
           ls -l dist
 
       - name: Upload debug APK
@@ -147,6 +158,7 @@ jobs:
           retention-days: 7
 
       - name: Upload release APK
+        if: steps.signing.outputs.configured == 'true'
         id: release_apk
         uses: actions/upload-artifact@v7
         with:
@@ -177,20 +189,26 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
-          if [[ -z "$DEBUG_APK_URL" || -z "$RELEASE_APK_URL" ]]; then
-            echo "::error::Missing APK artifact URLs."
+          if [[ -z "$DEBUG_APK_URL" ]]; then
+            echo "::error::Missing debug APK artifact URL."
             exit 1
           fi
           short_sha="${HEAD_SHA:0:7}"
+          artifact_lines="- [Debug APK](${DEBUG_APK_URL})"
+          if [[ -n "$RELEASE_APK_URL" ]]; then
+            artifact_lines+=$'\n'"- [Release APK](${RELEASE_APK_URL})"
+            signing_note="Both APKs are signed with the release key."
+          else
+            signing_note="The debug APK uses the default debug key. The release APK was skipped because release signing secrets are not configured."
+          fi
           body="$(cat <<EOF
           <!-- shizuku-pr-build -->
           **Test build for \`${short_sha}\` is ready.**
 
-          - [Debug APK](${DEBUG_APK_URL})
-          - [Release APK](${RELEASE_APK_URL})
+          ${artifact_lines}
 
-          Both APKs are signed with the release key. The links need a GitHub login and expire
-          after 7 days. Comment \`/build\` again after new commits to refresh them.
+          ${signing_note} Artifact links require a GitHub login and expire after 7 days. Comment
+          \`/build\` again after new commits to refresh them.
           [Workflow run](${RUN_URL})
           EOF
           )"
