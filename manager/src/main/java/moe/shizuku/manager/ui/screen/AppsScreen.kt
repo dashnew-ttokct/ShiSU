@@ -1,6 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.util.Log
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -72,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -197,9 +199,14 @@ fun AppsScreen(
         loading = true
         Log.d(AppConstants.TAG, "Apps: reading the authorised apps")
         val loaded = withContext(Dispatchers.IO) {
-            runCatching {
-                AuthorizationManager.getPackages(exclude = listOf(context.packageName))
-            }.getOrDefault(emptyList())
+            if (!running) {
+                emptyList()
+            } else {
+                InstalledPackages.all(
+                    context,
+                    PackageManager.GET_META_DATA or PackageManager.GET_PERMISSIONS
+                ).filterNot { it.packageName == context.packageName }
+            }
         }
         all = loaded
         clientProcessesByUid = withContext(Dispatchers.IO) {
@@ -362,6 +369,11 @@ fun AppsScreen(
         if (!grant) {
             val result = runCatching { AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid) }
             if (result.exceptionOrNull() is SecurityException) permissionLimited = true
+            else if (result.isFailure) {
+                scope.launch {
+                    snackbarHostState.showSnackbar(context.getString(R.string.apps_permission_update_failed))
+                }
+            }
             version++
             return
         }
@@ -373,6 +385,9 @@ fun AppsScreen(
                 runCatching { AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid) }
             }
             if (result.exceptionOrNull() is SecurityException) permissionLimited = true
+            else if (result.isFailure) {
+                snackbarHostState.showSnackbar(context.getString(R.string.apps_permission_update_failed))
+            }
             version++
         }
     }
@@ -389,20 +404,28 @@ fun AppsScreen(
         scope.launch {
             val host = activity ?: return@launch
             if (grant && !GrantAuthenticator.authenticate(host)) return@launch
-            val limited = withContext(Dispatchers.IO) {
+            val (limited, failed) = withContext(Dispatchers.IO) {
                 var limited = false
+                var failed = false
                 for (pi in apps) {
                     val result = runCatching {
                         if (grant) AuthorizationManager.grant(pi.packageName, pi.applicationInfo!!.uid)
                         else AuthorizationManager.revoke(pi.packageName, pi.applicationInfo!!.uid)
                     }
                     if (result.exceptionOrNull() is SecurityException) limited = true
+                    if (result.isFailure) failed = true
                 }
-                limited
+                limited to failed
             }
-            if (limited) permissionLimited = true
             version++
-            if (limited) return@launch
+            if (limited) {
+                permissionLimited = true
+                return@launch
+            }
+            if (failed) {
+                snackbarHostState.showSnackbar(context.getString(R.string.apps_permission_update_failed))
+                return@launch
+            }
 
             val result = snackbarHostState.showSnackbar(
                 message = context.getString(
@@ -517,7 +540,7 @@ fun AppsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(R.string.tab_apps),
+                        stringResource(R.string.tab_superuser),
                         style = MaterialTheme.typography.titleMedium
                     )
                 },
@@ -672,7 +695,7 @@ fun AppsScreen(
             )
         } else {
             TopAppBar(
-                title = { Text(stringResource(R.string.tab_apps)) },
+                title = { Text(stringResource(R.string.tab_superuser)) },
                 windowInsets = watchTopAppBarInsets(),
                 actions = {
                     // Long-press and Select all exist for picking individual apps; this is
@@ -834,7 +857,7 @@ fun AppsScreen(
             // Every app is its own card, so they need room between them; the padding
             // keeps the cards off the edges like the cards on the other tabs.
             contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = bottomPadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(shown, key = { it.rowKey() }) { pi ->
                 val uid = pi.applicationInfo!!.uid
@@ -876,7 +899,9 @@ fun AppsScreen(
                             headlineContent = {
                                 Text(
                                     runCatching { pi.applicationInfo!!.loadLabel(pm).toString() }
-                                        .getOrDefault(pi.packageName)
+                                        .getOrDefault(pi.packageName),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             },
                             // The name has the whole first line now, so a long one no longer wraps to

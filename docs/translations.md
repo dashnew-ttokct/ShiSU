@@ -215,7 +215,7 @@ Their criteria, and where this project stands:
 | Criterion | Here |
 | --- | --- |
 | A translation project in Crowdin | yes, `935085` |
-| An OSI-approved license | Apache-2.0 (see `LICENSE`) |
+| An OSI-approved license | GPL-3.0 (see `LICENSE`) |
 | Source publicly available | yes |
 | No commercial product around it | yes |
 | You are the project lead | yes |

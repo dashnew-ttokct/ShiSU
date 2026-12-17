@@ -131,6 +131,7 @@
     <string name="app_management_search_hint">Поиск приложений</string>
     <string name="app_management_sort">Сортировка</string>
     <string name="apps_needs_shizuku">Запустите Shizuku, чтобы увидеть приложения</string>
+    <string name="apps_permission_update_failed">Не удалось изменить доступ Shizuku для одного или нескольких приложений</string>
     <string name="apps_empty">Нет приложений для отображения</string>
     <string name="apps_filter_empty">В этом фильтре нет приложений</string>
     <string name="apps_filter_title">Фильтр приложений</string>
@@ -165,8 +166,10 @@
     <string name="apps_processes_empty">Нет прикреплённых процессов.</string>
     <string name="tab_home">Главная</string>
     <string name="tab_apps">Приложения</string>
+    <string name="tab_superuser">Суперпользователь</string>
     <string name="tab_shell">Терминал</string>
     <string name="tab_labs">Лаборатория</string>
+    <string name="settings_open_labs">Дополнительные инструменты</string>
     <string name="lab_more_apps">Приложения</string>
     <string name="tab_firewall">Брандмауэр</string>
     <string name="tab_autostart">Автозапуск</string>

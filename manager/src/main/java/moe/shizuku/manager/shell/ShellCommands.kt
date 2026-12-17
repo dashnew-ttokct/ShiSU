@@ -11,11 +11,9 @@ data class LibraryCommand(
 /**
  * The commands worth having to hand.
  *
- * Written for this fork rather than taken from anywhere: the shell app this is modelled on is
- * GPL-3.0 and this project is not, so its list could not come across even if the wording had
- * been rewritten wholesale. The coverage is our own judgement the package manager, the
- * activity manager, `cmd`, `settings`, `app ops`, input, display, network, battery, files and
- * the facts that are only readable through the shell.
+ * Written for this fork rather than taken from anywhere. The coverage is our own judgement:
+ * the package manager, the activity manager, `cmd`, `settings`, `app ops`, input, display,
+ * network, battery, files and the facts that are only readable through the shell.
  *
  * What makes a list like this usable is the placeholders: `pm grant <package> <permission>` is
  * describable but not runnable, so the shell asks for the two things it needs and hands back a

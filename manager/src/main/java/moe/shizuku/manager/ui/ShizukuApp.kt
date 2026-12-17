@@ -15,7 +15,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,16 +45,15 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -101,9 +99,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -163,10 +159,8 @@ import kotlin.math.abs
 /**
  * A secondary screen shown on top of the tab pager.
  *
- * The first two are what the Labs tab opens, and they are the reason it exists: an app's ops
- * and a shell are things you go to, not places you live, and giving each of them a tab meant
- * the bar spent its whole width on five icons while the two screens behind two of them were
- * mostly empty when you arrived.
+ * App ops and the shell are things you go to rather than places you live. They stay available
+ * under Settings, leaving the four primary destinations to match KernelSU Next.
  */
 enum class Detail(
     /** The list this screen opens, for the six that are one list with one switch per app. */
@@ -181,6 +175,7 @@ enum class Detail(
 ) {
     APP_OPS,
     SHELL,
+    LABS,
     FIREWALL(AppToggleFeature.FIREWALL),
     AUTOSTART(AppToggleFeature.AUTOSTART),
 
@@ -271,13 +266,8 @@ private val tabs = listOf(
     Tab(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home),
     // The two icons their own app uses for these two screens: the panel for what an app is
     // allowed to do, the stacked layers for the modules that add to it.
-    Tab(R.string.tab_apps, Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings),
+    Tab(R.string.tab_superuser, Icons.Filled.AdminPanelSettings, Icons.Outlined.AdminPanelSettings),
     Tab(R.string.tab_modules, Icons.Filled.Layers, Icons.Outlined.Layers),
-    // Labs holds the things that are gone to rather than lived in: the app-ops list and the
-    // shell to begin with, and whatever else turns out to belong there. Each was a tab of its
-    // own before, which is a lot of the bar for two screens that are mostly a list you read
-    // once, and it also made the shell's own session the price of switching to Settings.
-    Tab(R.string.tab_labs, Icons.Filled.Science, Icons.Outlined.Science),
     Tab(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 )
 
@@ -323,6 +313,11 @@ fun ShizukuApp(
                     }
                 }
                 val pagerState = rememberPagerState(pageCount = { tabs.size })
+                LaunchedEffect(pagerState) {
+                    if (pagerState.currentPage !in tabs.indices) {
+                        pagerState.scrollToPage(tabs.lastIndex)
+                    }
+                }
                 // The bar's selected position lives above the switch that shows a detail screen,
                 // because the bar leaves the composition while a detail is open. When it owned
                 // this state, returning from Intents made the pill slide from the bar's zero at
@@ -345,6 +340,9 @@ fun ShizukuApp(
                 // pager is: a detail screen takes the tabs out of the composition, and the way
                 // back should land on the tab it left.
                 var tvTab by rememberSaveable { mutableIntStateOf(0) }
+                LaunchedEffect(tvTab) {
+                    if (tvTab !in tabs.indices) tvTab = tvTab.coerceIn(tabs.indices)
+                }
                 // Whether a detail screen has been open, so the TV's tabs coming back after it
                 // put the focus on the page it was opened from rather than on the rail.
                 var tvDetailWasOpen by remember { mutableStateOf(false) }
@@ -391,6 +389,10 @@ fun ShizukuApp(
                             )
 
                             Detail.SHELL -> ShellScreen(bottomPadding = 0.dp, onBack = { detail = null })
+                            Detail.LABS -> LabsScreen(
+                                bottomPadding = 0.dp,
+                                onOpenDetail = { detail = it }
+                            )
                             // The six hiding modes are one tile in the grid, and this is what
                             // it opens: all of them, what each covers and whether it is on.
                             Detail.HIDING -> HidingScreen(
@@ -502,7 +504,7 @@ fun ShizukuApp(
                     }
                 } else if (LocalTelevision.current) {
                     TelevisionTabs(
-                        selected = tvTab,
+                        selected = tvTab.coerceIn(tabs.indices),
                         onSelect = { tvTab = it },
                         pages = pages,
                         focusPageFirst = tvDetailWasOpen,
@@ -667,8 +669,6 @@ private fun MainTabs(
     } else {
         null
     }
-    val backdrop = if (showPhoneBar) rememberNavigationBarBackdrop() else null
-
     // The bar's height as a constant, rather than as something it reports back. Measuring it
     // and feeding that measurement into every page as bottom padding made the pages re-lay out
     // whenever the bar re-measured mid-animation — a scroll, a tab change — which is what read
@@ -717,7 +717,7 @@ private fun MainTabs(
             HorizontalPager(
                 state = pagerState,
                 userScrollEnabled = !(pagerState.currentPage == 2 && modulesFullscreen),
-                modifier = Modifier.fillMaxSize().then(backdrop?.source() ?: Modifier),
+                modifier = Modifier.fillMaxSize(),
                 // Every page stays composed. The pager otherwise builds a page only as it is
                 // dragged in, which is what the app lists were reading on; keeping them all
                 // alive is what lets the warm-up below reach them before anyone opens them,
@@ -747,8 +747,7 @@ private fun MainTabs(
                         active = active,
                         onFullscreenChange = { modulesFullscreen = it }
                     )
-                    3 -> LabsScreen(bottomPadding = bottomPadding, onOpenDetail = onOpenDetail)
-                    4 -> SettingsScreen(
+                    3 -> SettingsScreen(
                         bottomPadding = bottomPadding,
                         onOpenDetail = onOpenDetail,
                         onRunSetup = onRunSetup,
@@ -776,23 +775,11 @@ private fun MainTabs(
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         } else if (showPhoneBar) {
-            val background = MaterialTheme.colorScheme.background
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .zIndex(1f)
                     .fillMaxWidth()
-                    // Draw the fade with the bar from the first frame so a long list has no
-                    // hard edge beneath the bar before anyone scrolls. The fade leaves with it.
-                    // Apply it before the insets so it reaches the bottom of the gesture area.
-                    // The theme's page background lets it blend there, including in AMOLED.
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.65f to background.copy(alpha = 0.32f),
-                            1f to background
-                        )
-                    )
                     .windowInsetsPadding(
                         navigationInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                     )
@@ -804,7 +791,6 @@ private fun MainTabs(
                     compact = compactScroll?.compact == true,
                     pillPosition = pillPosition,
                     grantedCount = grantedCount,
-                    backdrop = backdrop,
                     onSelect = { index ->
                         // The pager composes what it scrolls past. Animating a jump from
                         // Settings to Home used to start loading the Manage tab's six hundred
@@ -871,18 +857,18 @@ private fun PhoneTabBar(
     compact: Boolean,
     pillPosition: Animatable<Float, AnimationVector1D>,
     grantedCount: Int,
-    backdrop: NavigationBarBackdrop?,
     onSelect: (Int) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val expandedHeight = FloatingToolbarDefaults.ContainerSize
+    val expandedHeight = 72.dp
+    val tabSize = 56.dp
     val height by animateDpAsState(
-        targetValue = if (compact) 52.dp else expandedHeight,
+        targetValue = if (compact) tabSize else expandedHeight,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "tabBarHeight"
     )
     val horizontalPadding by animateDpAsState(
-        targetValue = if (compact) 4.dp else 8.dp,
+        targetValue = if (compact) 4.dp else 7.dp,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "tabBarPadding"
     )
@@ -891,19 +877,8 @@ private fun PhoneTabBar(
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "tabBarSpacing"
     )
-    val tabSize = 48.dp
     val width = tabSize * tabs.size + tabSpacing * (tabs.size - 1) + horizontalPadding * 2
-    val tint = Brush.verticalGradient(
-        0f to lerp(colors.surfaceContainerHigh, colors.primary, 0.08f)
-            .copy(alpha = if (backdrop != null) 0.68f else 0.84f),
-        1f to colors.surfaceContainer.copy(alpha = if (backdrop != null) 0.78f else 0.92f)
-    )
-    val rim = Brush.verticalGradient(
-        0f to lerp(colors.surfaceBright, Color.White, 0.6f).copy(alpha = 0.72f),
-        // AMOLED loses the tonal elevation that separates the glass from the background, so keep
-        // the rim stronger there instead of letting the bar dissolve into black.
-        1f to colors.outlineVariant.copy(alpha = if (LocalAmoledTheme.current) 0.9f else 0.66f)
-    )
+    val barShape = RoundedCornerShape(24.dp)
 
     LaunchedEffect(selectedTab) {
         pillPosition.animateTo(
@@ -922,35 +897,29 @@ private fun PhoneTabBar(
         pillPosition.snapTo(selectedTab.toFloat())
     }
 
-    val pillBrush = Brush.verticalGradient(
-        0f to colors.secondaryContainer,
-        1f to lerp(colors.secondaryContainer, colors.secondary, 0.12f)
-    )
     Row(
         modifier = Modifier
             .width(width)
             .height(height)
-            .shadow(4.dp, CircleShape, clip = false)
-            .clip(CircleShape)
-            .then(backdrop?.sample(colors.background) ?: Modifier)
-            .background(tint)
-            .border(1.dp, rim, CircleShape)
+            .shadow(8.dp, barShape, clip = false)
+            .clip(barShape)
+            .background(colors.surfaceContainerHigh)
             .padding(horizontal = horizontalPadding)
             // Draw inside the horizontal padding so the pill shares the tabs' content bounds
             // as their spacing changes or their order is mirrored.
             .drawWithContent {
                 val gap = tabSpacing.roundToPx().toFloat()
-                val pillWidth = (size.width - gap * tabs.lastIndex) / tabs.size
+                val pillWidth = tabSize.roundToPx().toFloat()
                 val pillHeight = tabSize.roundToPx().toFloat().coerceAtMost(size.height)
                 val position = pillPosition.value.coerceIn(0f, tabs.lastIndex.toFloat())
                 val left = (pillWidth + gap) *
                     if (layoutDirection == LayoutDirection.Ltr) position else tabs.lastIndex - position
                 if (pillWidth > 0f && pillHeight > 0f) {
                     drawRoundRect(
-                        brush = pillBrush,
+                        color = colors.secondaryContainer,
                         topLeft = Offset(left, (size.height - pillHeight) / 2f),
                         size = Size(pillWidth, pillHeight),
-                        cornerRadius = CornerRadius(pillHeight / 2f)
+                        cornerRadius = CornerRadius(16.dp.toPx())
                     )
                 }
                 drawContent()
@@ -966,7 +935,7 @@ private fun PhoneTabBar(
             // The pill is still travelling when the checked state flips. Following the pill's
             // current nearest slot keeps its icon legible until the pill actually arrives.
             val iconColor by animateColorAsState(
-                targetValue = if (iconSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                targetValue = if (iconSelected) colors.primary else colors.onSurfaceVariant,
                 animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>(),
                 label = "tabIconColor"
             )
@@ -981,9 +950,9 @@ private fun PhoneTabBar(
                     .semantics { contentDescription = label },
                 contentPadding = PaddingValues(0.dp),
                 shapes = ToggleButtonShapes(
-                    shape = CircleShape,
-                    pressedShape = CircleShape,
-                    checkedShape = CircleShape
+                    shape = RoundedCornerShape(16.dp),
+                    pressedShape = RoundedCornerShape(16.dp),
+                    checkedShape = RoundedCornerShape(16.dp)
                 ),
                 // The bar draws one pill for the whole move. A checked fill here would draw
                 // a second highlight before that pill arrives.
@@ -1022,9 +991,9 @@ private fun PhoneTabBar(
 }
 
 /**
- * The phone's floating toolbar is a five-item bar wide enough to outgrow a round watch.
+ * The phone's floating toolbar is a four-item bar wide enough to outgrow a round watch.
  *
- * This is the same five destinations in a 216dp pill, with 36dp targets and no scroll hiding:
+ * This is the same four destinations in a 216dp pill, with 36dp targets and no scroll hiding:
  * it stays visible, sits above the curved bottom edge, and every tab can be reached without a
  * swipe. The phone and TV keep their own bars.
  */
@@ -1104,7 +1073,7 @@ private val TelevisionSafeHorizontal = 48.dp
 private val TelevisionSafeVertical = 27.dp
 
 /**
- * The tabs on a TV: the same five pages, with the bar as a column down the left edge instead
+ * The tabs on a TV: the same four pages, with the bar as a column down the left edge instead
  * of a row floating along the bottom.
  *
  * The floating bar is a thumb's bar. It hides as a page scrolls, which a remote has no gesture
@@ -1139,7 +1108,7 @@ private fun TelevisionTabs(
     // screen - is composed after this one, so it still comes first.
     var pageFocused by remember { mutableStateOf(false) }
 
-    // The tab follows the focus, so walking the rail from Home to Labs passes through Apps on
+    // The tab follows the focus, so walking the rail from Home to Settings passes through Apps on
     // the way - and Apps reads every installed package the moment it is active, a binder call
     // that cannot be called back once it has started. It is let go only once the focus has
     // stayed on Apps for a moment, the same way the phone's pager waits for the swipe to settle.
@@ -1213,7 +1182,7 @@ private fun TelevisionTabs(
                 // that is open, not on whichever tab was level with the focus.
                 //
                 // Going right lands on the page's first item rather than on whatever sat level
-                // with the tab: from Settings, the fifth tab, that was the fourth setting down.
+                // with the tab: from Settings, that was the fourth setting down.
                 .focusProperties {
                     onEnter = {
                         if (requestedFocusDirection == FocusDirection.Left) leavingPage = true
@@ -1316,8 +1285,7 @@ private fun TelevisionTabs(
                         active = true,
                         onFullscreenChange = {}
                     )
-                    3 -> LabsScreen(bottomPadding = 0.dp, onOpenDetail = onOpenDetail)
-                    4 -> SettingsScreen(
+                    3 -> SettingsScreen(
                         bottomPadding = 0.dp,
                         onOpenDetail = onOpenDetail,
                         onRunSetup = onRunSetup

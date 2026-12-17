@@ -19,7 +19,7 @@ class BackNavigationTest {
 
     @Test
     fun `a tab goes home even after a recent press`() {
-        assertEquals(BackAction.GO_HOME, backAction(4, 1_000L, 1_500L))
+        assertEquals(BackAction.GO_HOME, backAction(3, 1_000L, 1_500L))
     }
 
     @Test

@@ -150,7 +150,9 @@ The debug task builds a debuggable server. In Android Studio, enable **Always in
 
 ## License
 
-Licensed under [Apache License 2.0](LICENSE).
+This project is licensed under the [GNU General Public License v3.0](LICENSE). Third-party
+components retain their own license notices and terms; the Apache-2.0 license text is in
+[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt).
 
 ## Star History
 
