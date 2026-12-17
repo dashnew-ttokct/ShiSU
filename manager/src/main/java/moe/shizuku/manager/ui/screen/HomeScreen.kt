@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Wifi
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -1238,6 +1239,17 @@ private fun StatusFactsCard(
             else stringResource(R.string.status_value_none)
         ),
         StatusFactEntry(
+            label = R.string.diagnostics_server_api,
+            value = remember(running) {
+                if (running) {
+                    runCatching { "${Shizuku.getVersion()}.${Shizuku.getServerPatchVersion()}" }
+                        .getOrDefault("-")
+                } else {
+                    context.getString(R.string.status_value_none)
+                }
+            }
+        ),
+        StatusFactEntry(
             label = R.string.uid_label,
             value = if (uid < 0) stringResource(R.string.status_value_none) else uid.toString(),
             detail = uidName(context, uid)
@@ -1252,30 +1264,45 @@ private fun StatusFactsCard(
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = shape
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 14.dp),
-            // Top, not centre: the uid has a detail line under it, and centring the column
-            // lifted its label above the other three.
-            verticalAlignment = Alignment.Top
+                .padding(horizontal = 4.dp, vertical = 8.dp)
         ) {
-            facts.forEachIndexed { index, fact ->
-                if (index > 0) {
-                    VerticalDivider(
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .height(44.dp),
-                        thickness = 1.dp,
+            facts.chunked(3).forEachIndexed { rowIndex, rowFacts ->
+                if (rowIndex > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 8.dp),
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                 }
-                StatusFact(
-                    fact,
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    rowFacts.forEachIndexed { index, fact ->
+                        if (index > 0) {
+                            VerticalDivider(
+                                modifier = Modifier
+                                    .align(Alignment.CenterVertically)
+                                    .height(44.dp),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                        StatusFact(
+                            fact,
+                            Modifier
+                                .weight(1f)
+                                .padding(horizontal = 4.dp)
+                        )
+                    }
+                    repeat(3 - rowFacts.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

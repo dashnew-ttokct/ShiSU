@@ -36,11 +36,11 @@ import com.materialkolor.rememberDynamicColorScheme
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.EnvironmentUtils
 
-/** Shizuku brand indigo, matching the XML theme's primaryColor. */
-private val BrandColor = Color(0xFF3F51B5)
+/** KernelSU Next's Catppuccin blue, used when the system palette is disabled. */
+private val BrandColor = PRIMARY
 
-/** The indigo seed used until the user chooses another accent. */
-const val DEFAULT_ACCENT_COLOR = "#3F51B5"
+/** The Catppuccin blue seed used until the user chooses another accent. */
+const val DEFAULT_ACCENT_COLOR = "#8AADF4"
 
 /**
  * True while the pure black (AMOLED) scheme is in use. Cards and the page are the
@@ -221,6 +221,7 @@ fun ShizukuTheme(content: @Composable () -> Unit) {
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
+            typography = Typography,
             motionScheme = MotionScheme.expressive(),
             content = content
         )

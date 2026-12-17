@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.SaveAlt
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Translate
@@ -148,7 +149,7 @@ private const val CUSTOM_ACCENT = "custom"
 
 /** The seeds offered when the system palette is off. */
 private val AccentChoices = listOf(
-    DEFAULT_ACCENT_COLOR to R.string.settings_accent_indigo,
+    DEFAULT_ACCENT_COLOR to R.string.settings_accent_catppuccin_blue,
     "#6750A4" to R.string.settings_accent_purple,
     "#1565C0" to R.string.settings_accent_blue,
     "#006A6A" to R.string.settings_accent_teal,
@@ -1089,6 +1090,19 @@ fun SettingsScreen(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                             },
                             onClick = { onOpenDetail(Detail.INTENTS) }
+                        )
+                    }
+                    item {
+                        SegmentedListItem(
+                            modifier = Modifier.televisionReturnFocus(Detail.LABS),
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.Science) },
+                            headlineContent = { Text(stringResource(R.string.settings_open_labs)) },
+                            supportingContent = { Text(stringResource(R.string.tab_labs)) },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                            },
+                            onClick = { onOpenDetail(Detail.LABS) }
                         )
                     }
                 }

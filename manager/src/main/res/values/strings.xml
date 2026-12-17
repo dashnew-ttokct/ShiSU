@@ -141,6 +141,7 @@
     <string name="app_management_search_hint">Search apps</string>
     <string name="app_management_sort">Sort</string>
     <string name="apps_needs_shizuku">Start Shizuku to see apps</string>
+    <string name="apps_permission_update_failed">Could not update Shizuku access for one or more apps</string>
     <string name="apps_empty">No apps to show</string>
     <string name="apps_filter_empty">No apps in this filter</string>
     <string name="apps_filter_title">Filter apps</string>
@@ -173,6 +174,7 @@
     <string name="apps_processes_empty">No attached processes.</string>
     <string name="tab_home">Home</string>
     <string name="tab_apps">Apps</string>
+    <string name="tab_superuser">Superuser</string>
     <string name="tab_shell">Shell</string>
     <string name="tab_labs">Labs</string>
     <string name="lab_more_apps">More Apps</string>
@@ -710,6 +712,7 @@
     <string name="settings_section_wireless">Wireless debugging</string>
     <string name="settings_section_wireless_summary">Wireless debugging, TCP mode and the ADB port</string>
     <string name="settings_section_tools">Tools</string>
+    <string name="settings_open_labs">Advanced tools</string>
     <string name="settings_section_tools_summary">Permissions, setup, backup, terminal and intents</string>
     <string name="settings_backup_section">Backup and restore</string>
     <string name="settings_backup_export">Back up settings</string>
@@ -912,6 +915,7 @@
     <string name="settings_palette_expressive">Expressive</string>
     <string name="settings_palette_monochrome">Monochrome</string>
     <string name="settings_accent_indigo">Indigo</string>
+    <string name="settings_accent_catppuccin_blue">Catppuccin blue</string>
     <string name="settings_accent_purple">Purple</string>
     <string name="settings_accent_blue">Blue</string>
     <string name="settings_accent_teal">Teal</string>
